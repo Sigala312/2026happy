@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mika's New Year Card - Layer Fixed</title>
+  <style>
+    :root {
+      --env-color: #e67e22;      
+      --env-flap-top: #f39c12;   
+      --env-inside: #d35400;     
+      --gold-seal: #f1c40f;      
+      --card-bg: #ffffff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'PingFang TC', sans-serif;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      overflow: hidden;
+    }
+
+    /* 信封包裝容器 */
+    .envelope-wrapper {
+      position: relative;
+      width: 350px;
+      height: 230px;
+      cursor: pointer;
+      perspective: 1000px;
+    }
+
+    /* 1. 信封底座 - 放在最底層 */
+    .envelope-back {
+      position: absolute;
+      width: 100%; height: 100%;
+      background-color: var(--env-inside);
+      border-radius: 0 0 10px 10px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+      z-index: 1;
+    }
+
+    /* 2. 卡片 - 夾在中間 (z-index: 2) */
+    .card {
+      position: absolute;
+      bottom: 10px; left: 5%;
+      width: 90%; height: 90%;
+      background: var(--card-bg);
+      border-radius: 8px;
+      z-index: 2; 
+      padding: 25px 20px;
+      text-align: center;
+      transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.2), z-index 0.4s;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    .card h3 { color: #d35400; margin-bottom: 10px; }
+    .card p { color: #555; line-height: 1.6; }
+
+    /* 3. 信封正面遮罩 - 擋住卡片 (z-index: 3) */
+    .envelope-front {
+      position: absolute;
+      width: 100%; height: 100%;
+      background-color: var(--env-color);
+      /* V字型遮蓋，擋住卡片下半部 */
+      clip-path: polygon(0 0, 50% 50%, 100% 0, 100% 100%, 0 100%);
+      z-index: 3;
+      border-radius: 0 0 10px 10px;
+    }
+
+    /* 4. 封口蓋子 - (z-index: 4) */
+    .flap {
+      position: absolute;
+      top: 0; width: 100%; height: 100%;
+      background-color: var(--env-flap-top);
+      clip-path: polygon(0 0, 50% 65%, 100% 0);
+      z-index: 4;
+      transform-origin: top;
+      transition: transform 0.6s ease, z-index 0.2s;
+    }
+
+    /* 5. 封蠟按鈕 - (z-index: 5) */
+    .seal {
+      position: absolute;
+      top: 55%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 55px; height: 55px;
+      background: radial-gradient(circle at 30% 30%, #f1c40f, #d4ac0d);
+      border-radius: 50%;
+      z-index: 5;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      display: flex; align-items: center; justify-content: center;
+      color: #7d6608; font-weight: bold; font-size: 20px;
+      transition: opacity 0.3s;
+    }
+
+    /* 開啟狀態邏輯 */
+    .envelope-wrapper.open .flap { 
+      transform: rotateX(180deg); 
+      z-index: 0; /* 翻開後退到最底層，才不會擋住抽出來的卡片 */
+    }
+    
+    .envelope-wrapper.open .seal { opacity: 0; pointer-events: none; }
+
+    .envelope-wrapper.open .card { 
+      transform: translateY(-170px); 
+      z-index: 10; /* 抽出來時跳到最前方 */
+    }
+
+    .hint {
+      position: absolute; bottom: -50px; width: 100%;
+      text-align: center; color: #666; font-size: 14px;
+    }
+
+    /* Mika 狗狗動畫 */
+    .mika-patrol-container {
+      position: fixed;
+      top: 0; left: 0; /* 基準點設為左上角 */
+      width: 180px;
+      height: 180px;
+      z-index: 9999;
+      transition: transform 3s linear; /* 控制移動速度 */
+      cursor: pointer;
+    }
+
+    .mika-visual-flip {
+      width: 100%;
+      height: 100%;
+      transition: transform 0.3s ease; /* 轉身速度：要快！ */
+      /* 原始 SVG 頭朝左，所以不翻轉時是看左邊 */
+    }
+
+    /* 當向右走時，水平翻轉 */
+    .face-right .mika-visual-flip {
+      transform: scaleX(-1);
+    }
+
+    .mika-bubble {
+      position: absolute; top: -20px; right: -10px;
+      background: #fff; border: 2px solid #333;
+      padding: 8px 15px; border-radius: 20px;
+      font-weight: bold; font-size: 14px;
+      opacity: 0; transform: scale(0);
+      transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      white-space: nowrap;
+      z-index: 100;
+    }
+    .mika-bubble.show { opacity: 1; transform: scale(1); }
+
+    .is-walking .dog-body-bounce {
+      animation: mika-bounce 0.2s infinite alternate ease-in-out;
+    }
+    @keyframes mika-bounce {
+      from { transform: translateY(0); }
+      to { transform: translateY(-8px); }
+    }
+
+    .tail { animation: wag 0.4s infinite alternate ease-in-out; transform-origin: 180px 140px; }
+    @keyframes wag { from { transform: rotate(-10deg); } to { transform: rotate(15deg); } }
+    .mika-svg { width: 100%; height: 100%; overflow: visible; }
+  </style>
+</head>
+<body>
+
+  <div class="envelope-wrapper" onclick="this.classList.toggle('open')">
+    <div class="flap"></div>
+    <div class="seal">M</div>
+    <div class="envelope-back"></div>
+    <div class="card">
+      <h3>2026 快樂 ✨</h3>
+      <p>祝你新的一年，<br>每天都像咪卡一樣開心！<br>🐾 汪事如意 🐾</p>
+    </div>
+    <div class="envelope-front"></div>
+    <div class="hint">點擊金色封蠟開啟 👆</div>
+  </div>
+
+  <div class="mika-patrol-container" id="mikaBox" onclick="mikaAction()">
+    <div id="mikaBubble" class="mika-bubble">汪！看我正常走路！</div>
+    <div class="mika-visual-flip">
+      <svg class="mika-svg" viewBox="0 0 250 250">
+        <ellipse cx="125" cy="220" rx="70" ry="10" fill="rgba(0,0,0,0.06)" />
+        <g class="dog-body-bounce">
+          <path class="tail" d="M190,140 Q225,120 215,95" fill="none" stroke="#E67E22" stroke-width="15" stroke-linecap="round" />
+          <rect x="165" y="170" width="18" height="40" rx="9" fill="#D35400" />
+          <rect x="85" y="170" width="18" height="40" rx="9" fill="#D35400" />
+          <path d="M70,110 Q130,80 200,120 L190,190 Q130,200 70,180 Z" fill="#E67E22" />
+          <rect x="150" y="180" width="22" height="45" rx="11" fill="#E67E22" />
+          <rect x="100" y="180" width="22" height="45" rx="11" fill="#E67E22" />
+          <g class="head">
+            <path d="M40,75 L30,25 L75,55 Z" fill="#E67E22" />
+            <path d="M110,75 L120,25 L75,55 Z" fill="#E67E22" />
+            <circle cx="75" cy="95" r="55" fill="#E67E22" />
+            <g id="eyes">
+              <ellipse id="eyeL" cx="55" cy="95" rx="5" ry="5" fill="#2E3A3F" />
+              <ellipse id="eyeR" cx="95" cy="95" rx="5" ry="5" fill="#2E3A3F" />
+            </g>
+            <path id="mikaMouth" d="M68,118 Q75,118 82,118" fill="none" stroke="#2E3A3F" stroke-width="2.5" stroke-linecap="round" />
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+<script>
+  const mikaBox = document.getElementById('mikaBox');
+  const bubble = document.getElementById('mikaBubble');
+  const mouth = document.getElementById('mikaMouth');
+  const quotes  = [
+  "Chloe 新年快樂，希望妳國考能夠順利成功。也希望我後年能考上政大，然後我們可以一起去參觀達賢圖書館！我們一起加油 ✨",
+
+  "Tung 新年快樂，祝你公務員生涯一切順利，工作穩定、每天都平安順心 💪",
+
+  "Joyce, Happy New Year! Wishing you a smooth and successful journey in your engineering career. May everything go your way 🌸",
+
+  "Grace, Happy New Year! Wishing you a smooth journey ahead and great success in everything you pursue 🌈",
+
+  "Anson 新年快樂，祝你今年的業績能夠比去年更好，持續突破自己 🚀",
+
+  "胖叔叔新年快樂，祝您身體健康、天天開心、平安順心 🧧",
+
+  "樂將新年快樂，恭喜你升上國中了！希望你每天都開開心心 🎶",
+
+  "老母新年快樂，希望妳身體能夠越來越好，每一天都平安健康 ❤️",
+
+  "老北新年快樂，願您平安健康。謝謝你一直扛著家裡的責任，真的辛苦你了 🙏",
+
+  "奶奶新年快樂，祝您身體健康、長命百歲、天天平安 🌺",
+
+  "兄弟新年快樂，祝你能快點找到理想的新工作。如果累了，我們可以一起回到高中時的老地方，喝咖啡、聊心事 🏆"
+];
+
+
+  let currentX = 100;
+  let currentY = 100;
+
+  function blink() {
+    const eL = document.getElementById('eyeL'), eR = document.getElementById('eyeR');
+    if(eL && eR) {
+        eL.setAttribute('ry', '0.5'); eR.setAttribute('ry', '0.5');
+        setTimeout(() => { eL.setAttribute('ry', '5'); eR.setAttribute('ry', '5'); }, 150);
+    }
+    setTimeout(blink, Math.random() * 3000 + 2000);
+  }
+
+  function mikaAction() {
+    bubble.innerText = quotes[Math.floor(Math.random() * quotes.length)];
+    bubble.classList.add('show');
+    let c = 0;
+    const t = setInterval(() => {
+      c++;
+      mouth.setAttribute('d', c % 2 === 0 ? "M68,118 Q75,118 82,118" : "M68,118 Q75,130 82,118");
+      if(c > 12) { clearInterval(t); bubble.classList.remove('show'); mouth.setAttribute('d', "M68,118 Q75,118 82,118"); }
+    }, 150);
+  }
+
+  function patrol() {
+    const maxX = window.innerWidth - 180;
+    const maxY = window.innerHeight - 180;
+
+    const nextX = Math.random() * maxX;
+    const nextY = Math.random() * maxY;
+
+    // 計算方向：SVG 原始朝左
+    // 如果 nextX > currentX 代表要往右走 -> 需要翻轉
+    if (nextX > currentX) {
+      mikaBox.classList.add('face-right');
+    } else {
+      mikaBox.classList.remove('face-right');
+    }
+
+    // 更新座標紀錄
+    currentX = nextX;
+    currentY = nextY;
+
+    // 起步走
+    mikaBox.classList.add('is-walking');
+    mikaBox.style.transform = `translate(${nextX}px, ${nextY}px)`;
+
+    setTimeout(() => {
+      mikaBox.classList.remove('is-walking');
+      // 停頓一陣子再走
+      setTimeout(patrol, Math.random() * 2000 + 2000);
+    }, 3000);
+  }
+
+  window.onload = () => {
+    mikaBox.style.transform = `translate(${currentX}px, ${currentY}px)`;
+    blink();
+    setTimeout(patrol, 1000);
+  };
+</script>
+</body>
+</html>
